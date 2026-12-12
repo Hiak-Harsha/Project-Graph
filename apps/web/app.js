@@ -658,3 +658,47 @@ function initCommandPalette() {
     }
   });
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+  const loadBtn = document.getElementById('btn-load-gh-repos');
+  const ghInput = document.getElementById('intake-gh-user');
+  const ghList = document.getElementById('intake-gh-repos-list');
+  if (!loadBtn || !ghInput || !ghList) return;
+
+  loadBtn.addEventListener('click', async () => {
+    const username = ghInput.value.trim();
+    if (!username) return;
+    loadBtn.textContent = 'Loading...';
+    loadBtn.disabled = true;
+    try {
+      const res = await fetch(`/api/github/repos?username=${encodeURIComponent(username)}`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || data.error || 'Failed to load repos');
+      ghList.innerHTML = '';
+      if (!data.repos || data.repos.length === 0) {
+        ghList.innerHTML = '<div style="padding:10px;color:var(--text-muted);font-size:0.85rem;">No public repositories found.</div>';
+      } else {
+        data.repos.forEach((repo) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'github-repo-option';
+          btn.innerHTML = `<span><strong>${repo.name}</strong></span><span style="color:var(--text-muted);font-size:0.75rem;">${repo.language}</span>`;
+          btn.addEventListener('click', () => {
+            document.getElementById('intake-name').value = repo.name;
+            document.getElementById('intake-source-type').value = 'GITHUB_URL';
+            document.getElementById('intake-path').value = repo.html_url;
+            ghList.style.display = 'none';
+          });
+          ghList.appendChild(btn);
+        });
+      }
+      ghList.style.display = 'flex';
+    } catch (err) {
+      ghList.innerHTML = `<div style="padding:10px;color:var(--danger);font-size:0.85rem;">${err.message}</div>`;
+      ghList.style.display = 'flex';
+    } finally {
+      loadBtn.textContent = 'Load Repos';
+      loadBtn.disabled = false;
+    }
+  });
+});

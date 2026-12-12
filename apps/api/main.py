@@ -23,7 +23,7 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from packages.evidence import compare_audits, export_markdown, export_sarif, resolve_or_clone_repo
+from packages.evidence import compare_audits, export_markdown, export_sarif, list_github_user_repos, resolve_or_clone_repo
 from packages.intake import ProjectRegistry, SourceType
 from packages.orchestration import AgentRegistry
 from workers.audit_orchestrator import run_full_audit
@@ -261,6 +261,14 @@ def get_latest_evidence():
         raise HTTPException(status_code=404, detail="No evidence store available.")
     latest_id = list(PROJECT_REGISTRY.audit_evidence_stores.keys())[-1]
     return PROJECT_REGISTRY.audit_evidence_stores[latest_id].to_dict()
+
+
+@app.get("/api/github/repos")
+def get_github_repos(username: str):
+    ok, repos, err = list_github_user_repos(username)
+    if not ok:
+        raise HTTPException(status_code=400, detail=err)
+    return {"username": username, "repos": repos}
 
 
 @app.get("/api/agents")

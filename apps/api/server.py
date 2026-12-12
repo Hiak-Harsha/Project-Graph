@@ -16,7 +16,7 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from packages.evidence import compare_audits, export_markdown, export_sarif, resolve_or_clone_repo
+from packages.evidence import compare_audits, export_markdown, export_sarif, list_github_user_repos, resolve_or_clone_repo
 from packages.intake import ProjectRegistry, SourceType
 from packages.orchestration import AgentRegistry
 from workers.audit_orchestrator import run_full_audit
@@ -141,6 +141,14 @@ class ZeroDependencyHandler(BaseHTTPRequestHandler):
                 )
             else:
                 self._send_json({"error": "Specified base or target audit_id not found"}, 404)
+        elif path == "/api/github/repos":
+            qs = parse_qs(parsed.query)
+            uname = (qs.get("username") or [""])[0]
+            ok, repos, err = list_github_user_repos(uname)
+            if ok:
+                self._send_json({"username": uname, "repos": repos})
+            else:
+                self._send_json({"error": err}, 400)
         elif path == "/api/agents":
             self._send_json({
                 "agents": [a.to_dict() for a in AGENT_REGISTRY.all()],

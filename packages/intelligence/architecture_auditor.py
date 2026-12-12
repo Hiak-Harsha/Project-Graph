@@ -70,4 +70,67 @@ class ArchitectureAuditor:
             findings.append(f)
             finding_idx += 1
 
+        # Check for missing CI workflow or test suite on non-trivial repositories
+        file_nodes = self.graph.nodes_of_type(NodeType.FILE)
+        test_nodes = self.graph.nodes_of_type(NodeType.TEST)
+        file_names = [f.name.lower() for f in file_nodes]
+
+        if len(file_nodes) >= 5 and not test_nodes:
+            ev = self.evidence_store.add(
+                evidence_type=EvidenceType.STATIC_ANALYSIS,
+                target_id=file_nodes[0].id,
+                summary="Repository has 5+ source files but zero automated test files discovered.",
+                source_location="tests/",
+                payload={"file_count": len(file_nodes), "test_count": 0},
+            )
+            f = Finding(
+                id=f"FINDING-{finding_idx:04d}",
+                title="Verification Gap: Missing Automated Test Suite",
+                category=FindingCategory.TESTING,
+                severity=Severity.MEDIUM,
+                status="CONFIRMED",
+                confidence=0.92,
+                affected_feature="Quality Assurance & Regression Protection",
+                affected_nodes=[file_nodes[0].id],
+                description="No automated unit or integration test files were discovered in the repository.",
+                observed_behavior="Code changes cannot be automatically verified for regressions.",
+                expected_behavior="Include automated pytest/Vitest/unittest suites covering core modules and APIs.",
+                evidence_ids=[ev.id],
+                root_cause="Absence of test files matching standard test discovery patterns.",
+                recommendation="Add a tests/ directory with unit and API contract tests wired into CI.",
+                reproduction_steps=["1. Inspect repository root and tests/ directory.", "2. Confirm 0 test files exist."],
+            )
+            self.graph.add_finding(f)
+            findings.append(f)
+            finding_idx += 1
+
+        if len(file_nodes) >= 5 and not any(".github/workflows" in fn or "ci.yml" in fn for fn in file_names):
+            ev = self.evidence_store.add(
+                evidence_type=EvidenceType.STATIC_ANALYSIS,
+                target_id=file_nodes[0].id,
+                summary="No GitHub Actions CI workflow detected under .github/workflows/.",
+                source_location=".github/workflows/ci.yml",
+                payload={"has_ci": False},
+            )
+            f = Finding(
+                id=f"FINDING-{finding_idx:04d}",
+                title="Release Hygiene: Missing CI/CD Pipeline (.github/workflows)",
+                category=FindingCategory.ARCHITECTURE,
+                severity=Severity.LOW,
+                status="CONFIRMED",
+                confidence=0.90,
+                affected_feature="Continuous Integration",
+                affected_nodes=[file_nodes[0].id],
+                description="No continuous integration workflow was found to run automated checks on push or pull request.",
+                observed_behavior="Regressions or broken builds are not gated automatically before merge.",
+                expected_behavior="Configure .github/workflows/ci.yml to run tests, lint, and production builds.",
+                evidence_ids=[ev.id],
+                root_cause="Missing .github/workflows/ configuration.",
+                recommendation="Add a CI workflow executing tests and build checks on main/PR branches.",
+                reproduction_steps=["1. Check .github/workflows/ in repository root."],
+            )
+            self.graph.add_finding(f)
+            findings.append(f)
+            finding_idx += 1
+
         return findings

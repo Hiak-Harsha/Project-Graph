@@ -162,3 +162,33 @@ def compare_audits(base_summary: Dict[str, Any], target_summary: Dict[str, Any])
         "resolved_findings": resolved,
         "new_findings": new_findings,
     }
+
+
+def list_github_user_repos(username: str) -> Tuple[bool, List[Dict[str, Any]], str]:
+    """Fetch public GitHub repositories for a given username via GitHub REST API."""
+    import json
+    import urllib.request
+
+    clean = (username or "").strip()
+    if not re.match(r"^[A-Za-z0-9-]+$", clean):
+        return False, [], "Invalid GitHub username."
+
+    url = f"https://api.github.com/users/{clean}/repos?type=owner&sort=updated&per_page=30"
+    req = urllib.request.Request(url, headers={"User-Agent": "Project-Graph-Auditor", "Accept": "application/vnd.github.v3+json"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+        repos = [
+            {
+                "name": r.get("name", ""),
+                "full_name": r.get("full_name", ""),
+                "html_url": r.get("html_url", ""),
+                "description": r.get("description") or "",
+                "language": r.get("language") or "Multi",
+            }
+            for r in raw
+            if not r.get("fork")
+        ]
+        return True, repos, ""
+    except Exception as exc:
+        return False, [], f"GitHub lookup failed: {exc}"

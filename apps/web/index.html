@@ -333,6 +333,15 @@
       </p>
 
       <form id="intake-form">
+        <div style="margin-bottom: 16px; padding: 12px; background: #FAF8F4; border: 1px solid var(--border-color); border-radius: 8px;">
+          <label style="display: block; font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Quick Pick from GitHub Username</label>
+          <div style="display: flex; gap: 8px;">
+            <input type="text" id="intake-gh-user" class="pg-input" placeholder="e.g. Hiak-Harsha">
+            <button type="button" class="btn btn-secondary" id="btn-load-gh-repos" style="white-space: nowrap;">Load Repos</button>
+          </div>
+          <div id="intake-gh-repos-list" class="github-repo-picker" style="display: none;"></div>
+        </div>
+
         <div style="margin-bottom: 16px;">
           <label style="display: block; font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Project Name</label>
           <input type="text" id="intake-name" class="pg-input" placeholder="e.g. My E-commerce App" required>
