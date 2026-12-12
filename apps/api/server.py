@@ -182,11 +182,18 @@ class ZeroDependencyHandler(BaseHTTPRequestHandler):
         if path == "/api/projects":
             name = body.get("name", "Unnamed Project")
             src_type = body.get("source_type", "LOCAL_DIRECTORY")
-            src_loc = body.get("source_location", "")
-            is_valid, resolved_p, err = validate_safe_repo_path(src_loc)
-            if not is_valid:
-                self._send_json({"error": err}, 400)
-                return
+            src_loc = str(body.get("source_location", "")).strip()
+            if src_loc.startswith("https://github.com/"):
+                cloned, resolved_p, clone_err = resolve_or_clone_repo(src_loc)
+                if not cloned or not resolved_p:
+                    self._send_json({"error": clone_err}, 400)
+                    return
+                src_type = SourceType.GITHUB_URL
+            else:
+                is_valid, resolved_p, err = validate_safe_repo_path(src_loc)
+                if not is_valid or not resolved_p:
+                    self._send_json({"error": err}, 400)
+                    return
             prj = PROJECT_REGISTRY.register_project(name, src_type, resolved_p)
             audit = PROJECT_REGISTRY.run_audit_for_project(prj.project_id)
             self._send_json({"project": prj.to_dict(), "audit": audit.to_dict()}, 200)

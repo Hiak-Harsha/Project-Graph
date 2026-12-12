@@ -706,3 +706,191 @@ body {
   border: 1px solid rgba(245, 158, 11, 0.3);
 }
 
+
+/* === Editorial Architectural Workbench Theme (Adapted from PERSONA UI) === */
+:root {
+  --bg-dark: #F7F5F0;
+  --bg-card: #FFFFFF;
+  --bg-card-hover: #FAF8F4;
+  --border-color: #E4E0D8;
+  --border-glow: rgba(200, 75, 49, 0.25);
+
+  --text-main: #1A1917;
+  --text-muted: #5C5953;
+  --text-dim: #78736A;
+
+  --primary: #C84B31;
+  --primary-light: #E05D44;
+  --accent: #2D5A7B;
+
+  --danger: #C8372D;
+  --danger-bg: #FDF2F2;
+  --warning: #B45309;
+  --warning-bg: #FEF7EC;
+  --success: #15803D;
+  --success-bg: #F0FDF4;
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 12px;
+  --font-serif: 'Newsreader', Georgia, serif;
+}
+
+body {
+  background-color: var(--bg-dark);
+  background-image: none;
+  color: var(--text-main);
+  line-height: 1.55;
+}
+
+.glass-panel {
+  background: var(--bg-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: 0 1px 3px rgba(26, 25, 23, 0.04), 0 8px 24px rgba(26, 25, 23, 0.03);
+}
+
+.navbar {
+  background: #FFFFFF;
+  backdrop-filter: none;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  box-shadow: 0 1px 3px rgba(26, 25, 23, 0.04);
+}
+
+.logo-icon {
+  background: #1A1917;
+  color: #F7F5F0;
+  box-shadow: none;
+}
+
+.brand-title {
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  background: none;
+  -webkit-text-fill-color: var(--text-main);
+  color: var(--text-main);
+}
+
+.brand-subtitle {
+  color: var(--text-muted);
+}
+
+.score-meta h2,
+.score-value,
+.modal-card h2 {
+  font-family: var(--font-serif);
+  color: var(--text-main);
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(200, 75, 49, 0.25);
+}
+
+.btn-primary:hover {
+  background: #B03E26;
+  box-shadow: 0 4px 12px rgba(200, 75, 49, 0.28);
+}
+
+.btn-secondary {
+  background: #F3F0EA;
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+}
+
+.btn-secondary:hover {
+  background: #EAE5DC;
+  color: var(--text-main);
+}
+
+.project-dropdown,
+.pg-input {
+  width: 100%;
+  padding: 10px 14px;
+  background: #FFFFFF;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+
+.project-dropdown:focus,
+.pg-input:focus {
+  outline: 2px solid rgba(200, 75, 49, 0.25);
+  border-color: var(--primary);
+}
+
+.tab-nav {
+  background: #FFFFFF;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 6px;
+}
+
+.tab-btn {
+  color: var(--text-muted);
+}
+
+.tab-btn.active {
+  background: #1A1917;
+  color: #FFFFFF;
+}
+
+.modal-overlay {
+  background: rgba(26, 25, 23, 0.35);
+  backdrop-filter: blur(4px);
+}
+
+.modal-close {
+  color: var(--text-muted);
+}
+
+.cmd-palette-card {
+  max-width: 580px;
+  width: 92%;
+  padding: 16px;
+}
+
+.cmd-palette-header {
+  margin-bottom: 12px;
+}
+
+.cmd-palette-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.cmd-palette-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: #FAF8F4;
+  color: var(--text-main);
+  cursor: pointer;
+  font-size: 0.9rem;
+  text-align: left;
+}
+
+.cmd-palette-item:hover {
+  border-color: var(--primary);
+  background: #FFFFFF;
+}
+
+.cmd-palette-hint {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--text-dim);
+}

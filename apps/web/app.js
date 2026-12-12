@@ -13,6 +13,7 @@ document.addEventListener('DOMContentLoaded', () => {
   initFilters();
   initModal();
   initIntakeModal();
+  initCommandPalette();
   loadProjects();
 
   document.getElementById('btn-re-audit')?.addEventListener('click', () => {
@@ -596,5 +597,64 @@ function renderProjectGraph(graph) {
     });
 
     svg.appendChild(g);
+  });
+}
+
+function initCommandPalette() {
+  const overlay = document.getElementById('cmd-palette-overlay');
+  const input = document.getElementById('cmd-palette-input');
+  const list = document.getElementById('cmd-palette-list');
+  const openBtn = document.getElementById('btn-cmd-palette');
+  if (!overlay || !input || !list) return;
+
+  const commands = [
+    { label: 'View Findings & Blockers', hint: 'Tab', run: () => document.querySelector('[data-tab="findings"]')?.click() },
+    { label: 'View 7 Production Gates', hint: 'Tab', run: () => document.querySelector('[data-tab="gates"]')?.click() },
+    { label: 'View User Flows', hint: 'Tab', run: () => document.querySelector('[data-tab="flows"]')?.click() },
+    { label: 'View Check Obligations', hint: 'Tab', run: () => document.querySelector('[data-tab="checks"]')?.click() },
+    { label: 'View Interactive Project Graph', hint: 'Tab', run: () => document.querySelector('[data-tab="graph"]')?.click() },
+    { label: 'View Evidence Vault', hint: 'Tab', run: () => document.querySelector('[data-tab="evidence"]')?.click() },
+    { label: 'View Completeness Matrix', hint: 'Tab', run: () => document.querySelector('[data-tab="coverage"]')?.click() },
+    { label: 'New Project Audit (Local / GitHub URL)', hint: 'Action', run: () => document.getElementById('btn-new-audit')?.click() },
+    { label: 'Re-Audit Active Repository', hint: 'Action', run: () => document.getElementById('btn-re-audit')?.click() },
+    { label: 'Export SARIF 2.1.0 Report', hint: 'Export', run: () => { window.location.href = '/api/audits/export/sarif'; } },
+    { label: 'Export Markdown Executive Report', hint: 'Export', run: () => { window.location.href = '/api/audits/export/markdown'; } },
+  ];
+
+  function render(filter = '') {
+    const q = filter.trim().toLowerCase();
+    const matched = commands.filter(c => c.label.toLowerCase().includes(q) || c.hint.toLowerCase().includes(q));
+    list.innerHTML = '';
+    matched.forEach(cmd => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'cmd-palette-item';
+      btn.innerHTML = `<span>${cmd.label}</span><span class="cmd-palette-hint">${cmd.hint}</span>`;
+      btn.addEventListener('click', () => {
+        overlay.classList.remove('active');
+        cmd.run();
+      });
+      list.appendChild(btn);
+    });
+  }
+
+  function openPalette() {
+    overlay.classList.add('active');
+    input.value = '';
+    render('');
+    setTimeout(() => input.focus(), 20);
+  }
+
+  openBtn?.addEventListener('click', openPalette);
+  input.addEventListener('input', () => render(input.value));
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.classList.remove('active'); });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (overlay.classList.contains('active')) overlay.classList.remove('active');
+      else openPalette();
+    } else if (e.key === 'Escape') {
+      overlay.classList.remove('active');
+    }
   });
 }

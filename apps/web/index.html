@@ -6,7 +6,7 @@
   <title>Antigravity Project Graph — Production Engineering Auditor</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
@@ -32,6 +32,10 @@
             <option value="">Loading Projects...</option>
           </select>
         </div>
+
+        <button class="btn btn-secondary" id="btn-cmd-palette" title="Open Command Palette (Ctrl+K)">
+          ⌘K Commands
+        </button>
 
         <button class="btn btn-secondary" id="btn-new-audit">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -323,28 +327,29 @@
   <div class="modal-overlay" id="intake-modal-overlay">
     <div class="modal-card glass-panel" id="intake-modal-card">
       <button class="modal-close" id="intake-modal-close">&times;</button>
-      <h2 style="font-size: 1.3rem; margin-bottom: 8px; color: #fff;">+ New Project Audit Intake</h2>
-      <p style="color: var(--text-dim); margin-bottom: 20px; font-size: 0.88rem;">
-        Register any software codebase (Local Folder or ZIP Archive) to run a complete AST discovery, check obligations, and release gate verification.
+      <h2 style="font-size: 1.35rem; margin-bottom: 8px; font-family: var(--font-serif);">+ New Project Audit Intake</h2>
+      <p style="color: var(--text-muted); margin-bottom: 20px; font-size: 0.88rem;">
+        Register any software codebase (Local Folder, GitHub URL, or ZIP Archive) to run a complete AST discovery, check obligations, and release gate verification.
       </p>
 
       <form id="intake-form">
         <div style="margin-bottom: 16px;">
           <label style="display: block; font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Project Name</label>
-          <input type="text" id="intake-name" placeholder="e.g. My E-commerce App" required style="width: 100%; padding: 10px 14px; background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); border-radius: 6px; color: #fff; font-family: inherit;">
+          <input type="text" id="intake-name" class="pg-input" placeholder="e.g. My E-commerce App" required>
         </div>
 
         <div style="margin-bottom: 16px;">
           <label style="display: block; font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Source Type</label>
-          <select id="intake-source-type" style="width: 100%; padding: 10px 14px; background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); border-radius: 6px; color: #fff; font-family: inherit;">
+          <select id="intake-source-type" class="pg-input">
             <option value="LOCAL_DIRECTORY">Local Project Directory Path</option>
+            <option value="GITHUB_URL">Public GitHub Repository URL</option>
             <option value="ZIP_ARCHIVE">ZIP Archive File Path</option>
           </select>
         </div>
 
         <div style="margin-bottom: 24px;">
-          <label style="display: block; font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Source Location (Absolute Path)</label>
-          <input type="text" id="intake-path" placeholder="e.g. C:\Users\madha\Desktop\my_project" required style="width: 100%; padding: 10px 14px; background: rgba(0,0,0,0.3); border: 1px solid var(--border-color); border-radius: 6px; color: #fff; font-family: inherit;">
+          <label style="display: block; font-size: 0.8rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Source Location (Path or https://github.com/owner/repo)</label>
+          <input type="text" id="intake-path" class="pg-input" placeholder="e.g. https://github.com/Hiak-Harsha/Formpulse-AI or C:\path\to\repo" required>
         </div>
 
         <div style="display: flex; justify-content: flex-end; gap: 12px;">
@@ -352,6 +357,16 @@
           <button type="submit" class="btn btn-primary" id="btn-submit-intake">Ingest & Launch Full Audit</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Command Palette Modal (Ctrl+K) -->
+  <div class="modal-overlay" id="cmd-palette-overlay">
+    <div class="modal-card glass-panel cmd-palette-card">
+      <div class="cmd-palette-header">
+        <input type="text" id="cmd-palette-input" class="pg-input" placeholder="Jump to tab, run audit, or export report..." autocomplete="off">
+      </div>
+      <div id="cmd-palette-list" class="cmd-palette-list"></div>
     </div>
   </div>
 
