@@ -1,3 +1,4 @@
+from .exporters import compare_audits, export_markdown, export_sarif, resolve_or_clone_repo
 from .models import Evidence, EvidenceType
 from .reproducibility import AuditReproducibilityManifest, ReproducibilityEngine
 from .store import EvidenceStore, next_evidence_id, reset_evidence_counter
@@ -14,4 +15,8 @@ __all__ = [
     "EvidenceValidator",
     "EvidenceValidationResult",
     "EvidenceValidationStatus",
+    "export_sarif",
+    "export_markdown",
+    "compare_audits",
+    "resolve_or_clone_repo",
 ]

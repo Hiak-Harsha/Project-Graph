@@ -19,6 +19,14 @@ document.addEventListener('DOMContentLoaded', () => {
     reAudit();
   });
 
+  document.getElementById('btn-export-sarif')?.addEventListener('click', () => {
+    window.location.href = '/api/audits/export/sarif';
+  });
+
+  document.getElementById('btn-export-md')?.addEventListener('click', () => {
+    window.location.href = '/api/audits/export/markdown';
+  });
+
   document.getElementById('project-selector')?.addEventListener('change', (e) => {
     if (e.target.value) {
       selectProject(e.target.value);

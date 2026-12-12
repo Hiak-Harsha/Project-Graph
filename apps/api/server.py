@@ -16,6 +16,7 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from packages.evidence import compare_audits, export_markdown, export_sarif, resolve_or_clone_repo
 from packages.intake import ProjectRegistry, SourceType
 from packages.orchestration import AgentRegistry
 from workers.audit_orchestrator import run_full_audit
@@ -109,6 +110,37 @@ class ZeroDependencyHandler(BaseHTTPRequestHandler):
                 self._send_json(PROJECT_REGISTRY.audit_evidence_stores[latest_id].to_dict())
             else:
                 self._send_json({"error": "No evidence data"}, 404)
+        elif path == "/api/audits/export/sarif":
+            latest_id = list(PROJECT_REGISTRY.audit_runs.keys())[-1] if PROJECT_REGISTRY.audit_runs else None
+            if latest_id:
+                self._send_json(export_sarif(PROJECT_REGISTRY.audit_runs[latest_id].summary))
+            else:
+                self._send_json({"error": "No audit data"}, 404)
+        elif path == "/api/audits/export/markdown":
+            latest_id = list(PROJECT_REGISTRY.audit_runs.keys())[-1] if PROJECT_REGISTRY.audit_runs else None
+            if latest_id:
+                md = export_markdown(PROJECT_REGISTRY.audit_runs[latest_id].summary).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/markdown; charset=utf-8")
+                self.send_header("Content-Length", str(len(md)))
+                self.send_header("Content-Disposition", 'attachment; filename="project-graph-audit.md"')
+                self.end_headers()
+                self.wfile.write(md)
+            else:
+                self._send_json({"error": "No audit data"}, 404)
+        elif path == "/api/audits/compare":
+            qs = parse_qs(parsed.query)
+            base_id = (qs.get("base") or [""])[0]
+            target_id = (qs.get("target") or [""])[0]
+            if base_id in PROJECT_REGISTRY.audit_runs and target_id in PROJECT_REGISTRY.audit_runs:
+                self._send_json(
+                    compare_audits(
+                        PROJECT_REGISTRY.audit_runs[base_id].summary,
+                        PROJECT_REGISTRY.audit_runs[target_id].summary,
+                    )
+                )
+            else:
+                self._send_json({"error": "Specified base or target audit_id not found"}, 404)
         elif path == "/api/agents":
             self._send_json({
                 "agents": [a.to_dict() for a in AGENT_REGISTRY.all()],
@@ -167,13 +199,21 @@ class ZeroDependencyHandler(BaseHTTPRequestHandler):
             else:
                 self._send_json({"error": f"Project '{prj_id}' not found"}, 404)
         elif path in ("/api/audits/run", "/api/audits/re-audit"):
-            target_repo = body.get("repo_path", "")
-            is_valid, resolved_p, err = validate_safe_repo_path(target_repo)
-            if not is_valid:
-                self._send_json({"error": err}, 400)
-                return
+            target_repo = str(body.get("repo_path", "")).strip()
+            if target_repo.startswith("https://github.com/"):
+                cloned, resolved_p, clone_err = resolve_or_clone_repo(target_repo)
+                if not cloned or not resolved_p:
+                    self._send_json({"error": clone_err}, 400)
+                    return
+                src_type = SourceType.GITHUB_URL
+            else:
+                is_valid, resolved_p, err = validate_safe_repo_path(target_repo)
+                if not is_valid or not resolved_p:
+                    self._send_json({"error": err}, 400)
+                    return
+                src_type = SourceType.LOCAL_DIRECTORY
             prj_name = resolved_p.name.replace("_", " ").title()
-            prj = PROJECT_REGISTRY.register_project(prj_name, SourceType.LOCAL_DIRECTORY, resolved_p)
+            prj = PROJECT_REGISTRY.register_project(prj_name, src_type, resolved_p)
             audit = PROJECT_REGISTRY.run_audit_for_project(prj.project_id)
             self._send_json(audit.summary, 200)
         else:

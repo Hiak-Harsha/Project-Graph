@@ -15,7 +15,7 @@ from typing import Any, Optional
 
 from fastapi import FastAPI, HTTPException, UploadFile, File, Form
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -23,6 +23,7 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from packages.evidence import compare_audits, export_markdown, export_sarif, resolve_or_clone_repo
 from packages.intake import ProjectRegistry, SourceType
 from packages.orchestration import AgentRegistry
 from workers.audit_orchestrator import run_full_audit
@@ -181,19 +182,61 @@ def get_project_audit_evidence(project_id: str, audit_id: str):
 # Direct Compatibility Endpoints
 @app.post("/api/audits/run")
 def run_direct_audit(req: RunDirectAuditRequest):
-    is_valid, target_path, err = validate_safe_repo_path(req.repo_path or "")
-    if not is_valid:
-        raise HTTPException(status_code=400, detail=err)
+    raw_repo = (req.repo_path or "").strip()
+    if raw_repo.startswith("https://github.com/"):
+        cloned, target_path, clone_err = resolve_or_clone_repo(raw_repo)
+        if not cloned or not target_path:
+            raise HTTPException(status_code=400, detail=clone_err)
+        src_type = SourceType.GITHUB_URL
+    else:
+        is_valid, target_path, err = validate_safe_repo_path(raw_repo)
+        if not is_valid or not target_path:
+            raise HTTPException(status_code=400, detail=err)
+        src_type = SourceType.LOCAL_DIRECTORY
 
     project_name = target_path.name.replace("_", " ").title()
     project = PROJECT_REGISTRY.register_project(
         name=project_name,
-        source_type=SourceType.LOCAL_DIRECTORY,
+        source_type=src_type,
         source_location=target_path,
         is_benchmark=False,
     )
     record = PROJECT_REGISTRY.run_audit_for_project(project.project_id)
     return record.summary
+
+
+@app.get("/api/audits/export/sarif")
+def export_latest_sarif():
+    if not PROJECT_REGISTRY.audit_runs:
+        raise HTTPException(status_code=404, detail="No audit runs available.")
+    latest_id = list(PROJECT_REGISTRY.audit_runs.keys())[-1]
+    return JSONResponse(
+        content=export_sarif(PROJECT_REGISTRY.audit_runs[latest_id].summary),
+        headers={"Content-Disposition": 'attachment; filename="project-graph-audit.sarif"'},
+    )
+
+
+@app.get("/api/audits/export/markdown")
+def export_latest_markdown():
+    if not PROJECT_REGISTRY.audit_runs:
+        raise HTTPException(status_code=404, detail="No audit runs available.")
+    latest_id = list(PROJECT_REGISTRY.audit_runs.keys())[-1]
+    md = export_markdown(PROJECT_REGISTRY.audit_runs[latest_id].summary)
+    return PlainTextResponse(
+        content=md,
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="project-graph-audit.md"'},
+    )
+
+
+@app.get("/api/audits/compare")
+def compare_audit_runs(base: str, target: str):
+    if base not in PROJECT_REGISTRY.audit_runs or target not in PROJECT_REGISTRY.audit_runs:
+        raise HTTPException(status_code=404, detail="Specified base or target audit_id not found.")
+    return compare_audits(
+        PROJECT_REGISTRY.audit_runs[base].summary,
+        PROJECT_REGISTRY.audit_runs[target].summary,
+    )
 
 
 @app.get("/api/audits/latest")
