@@ -86,7 +86,7 @@ class ArchitectureAuditor:
             f = Finding(
                 id=f"FINDING-{finding_idx:04d}",
                 title="Verification Gap: Missing Automated Test Suite",
-                category=FindingCategory.TESTING,
+                category=FindingCategory.TESTING_GAP,
                 severity=Severity.MEDIUM,
                 status="CONFIRMED",
                 confidence=0.92,
