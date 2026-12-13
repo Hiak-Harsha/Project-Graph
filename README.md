@@ -222,5 +222,18 @@ declare audit truth or write a release verdict.
 
 ---
 
+## ✨ Production Upgrades & API Capabilities (`v1.0.0`)
+
+- **GitHub Account Batch Auditing (`POST /api/github/audit-all`)**: Enter any GitHub username in the UI (**Audit All & Sync Issues**) to clone, audit, and dynamically synchronize findings across all repositories with `gh`-token-aware cached fetching (`120s` TTL).
+- **Dynamic GitHub Issue Lifecycle (`POST /api/audits/sync-issues`)**:
+  - Automatically opens evidence-backed GitHub Issues (`CRITICAL` / `HIGH`, `confidence >= 0.75`) with `<!-- PG-SIG:<hash> -->` tracking tags, root cause, and recommended fix.
+  - Automatically **closes** resolved `[ProjectGraph]` issues when a re-audit confirms the fix, and **re-opens** them on regression.
+- **Brace-Aware JSX & JS/TS Listener Discovery (`packages/discovery/ui_discovery.py`)**: Scans multi-line arrow handlers (`onClick={() => ...}`) and vanilla JS `getElementById`/`querySelector`/`addEventListener` wiring so live controls are never falsely flagged.
+- **Continuous Learning Loop (`packages/intelligence/learning_store.py`)**: `POST /api/audits/feedback` and `GET /api/audits/learning` adapt severity/confidence weights from human feedback.
+- **SARIF 2.1.0, Markdown & Audit Delta Exports**: Download `GET /api/audits/export/sarif` for GitHub Code Scanning, `GET /api/audits/export/markdown` for executive reports, and compare revisions via `GET /api/audits/compare`.
+- **Editorial Architectural UI & Command Palette (`Ctrl+K`)**: High-contrast light editorial paper theme with instant keyboard navigation across all audit tabs and actions.
+
+---
+
 ## 📄 License
 MIT License. Developed with Antigravity.
