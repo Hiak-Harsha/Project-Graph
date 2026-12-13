@@ -127,9 +127,13 @@ def run_full_audit(repo_path: str | Path) -> tuple[ProjectGraph, EvidenceStore, 
     adversarial_reviewer = AdversarialReviewer(graph, evidence_store)
     adversarial_stats = adversarial_reviewer.review()
 
-    # 9. Judge Conflict Resolution
+    # 9. Judge Conflict Resolution & Continuous Learning Calibration
     judge = Judge(graph, evidence_store)
     judge.resolve_conflicts()
+
+    from packages.intelligence import LearningStore
+    calibrated = LearningStore().apply_learned_weights(list(graph.findings.values()))
+    graph.findings = {f.id: f for f in calibrated}
 
     # 10. Completeness Verification (P1-P8 Invariants)
     completeness_engine = CompletenessEngine(graph)

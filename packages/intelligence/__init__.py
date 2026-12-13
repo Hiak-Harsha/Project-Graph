@@ -4,6 +4,7 @@ from .architecture_auditor import ArchitectureAuditor
 from .completeness_engine import CompletenessEngine
 from .cross_check import CrossCheckEngine
 from .judge import Judge
+from .learning_store import LearningStore
 from .missing_requirements import MissingRequirementsEngine
 from .security_auditor import SecurityAuditor
 from .system_understanding import SystemUnderstandingEngine
@@ -21,6 +22,7 @@ __all__ = [
     "SecurityAuditor",
     "AdversarialReviewer",
     "Judge",
+    "LearningStore",
     "CompletenessEngine",
     "VerdictEngine",
     "CertificationState",

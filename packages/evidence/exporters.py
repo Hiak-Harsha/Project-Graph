@@ -164,24 +164,36 @@ def compare_audits(base_summary: Dict[str, Any], target_summary: Dict[str, Any])
     }
 
 
+_GH_REPOS_CACHE: Dict[str, Tuple[float, List[Dict[str, Any]]]] = {}
+
+
 def list_github_user_repos(username: str) -> Tuple[bool, List[Dict[str, Any]], str]:
-    """Fetch public GitHub repositories for a given username via GitHub REST API."""
+    """Fetch public GitHub repositories for a given username via GitHub REST API (cached 120s)."""
     import json
     import os
+    import shutil
+    import time
     import urllib.request
 
     clean = (username or "").strip()
     if not re.match(r"^[A-Za-z0-9-]+$", clean):
         return False, [], "Invalid GitHub username."
 
+    now = time.time()
+    cached = _GH_REPOS_CACHE.get(clean.lower())
+    if cached and (now - cached[0]) < 120.0:
+        return True, cached[1], ""
+
     token = os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN") or ""
     if not token:
-        try:
-            tok_res = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, timeout=3)
-            if tok_res.returncode == 0:
-                token = tok_res.stdout.strip()
-        except Exception:
-            pass
+        gh_bin = shutil.which("gh") or r"C:\Program Files\GitHub CLI\gh.exe"
+        if Path(gh_bin).exists():
+            try:
+                tok_res = subprocess.run([gh_bin, "auth", "token"], capture_output=True, text=True, timeout=3)
+                if tok_res.returncode == 0:
+                    token = tok_res.stdout.strip()
+            except Exception:
+                pass
 
     headers = {"User-Agent": "Project-Graph-Auditor", "Accept": "application/vnd.github.v3+json"}
     if token:
@@ -203,6 +215,9 @@ def list_github_user_repos(username: str) -> Tuple[bool, List[Dict[str, Any]], s
             for r in raw
             if not r.get("fork")
         ]
+        _GH_REPOS_CACHE[clean.lower()] = (now, repos)
         return True, repos, ""
     except Exception as exc:
+        if cached:
+            return True, cached[1], ""
         return False, [], f"GitHub lookup failed: {exc}"

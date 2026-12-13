@@ -309,6 +309,23 @@ def sync_audit_issues(req: Optional[SyncIssuesRequest] = None):
         raise HTTPException(status_code=500, detail=str(exc))
 
 
+@app.get("/api/audits/learning")
+def get_learning_stats():
+    from packages.intelligence import LearningStore
+    return LearningStore().get_stats()
+
+
+class AuditFeedbackRequest(BaseModel):
+    rule_key: str
+    verdict: str  # "useful" or "false_positive"
+
+
+@app.post("/api/audits/feedback")
+def submit_audit_feedback(req: AuditFeedbackRequest):
+    from packages.intelligence import LearningStore
+    return LearningStore().record_feedback(req.rule_key, req.verdict)
+
+
 @app.get("/api/agents")
 def get_agents():
     return {
