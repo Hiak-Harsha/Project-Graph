@@ -109,7 +109,42 @@ def _extract_jsx_elements(text: str, tag_names: tuple[str, ...]) -> list[tuple[i
     return results
 
 
-def _discover_in_file(path: Path, rel_name: str, graph: ProjectGraph) -> list[GraphNode]:
+def _collect_js_wiring(files: list[Path]) -> dict[str, set[str]]:
+    """Collect element IDs, CSS classes, and data-* attributes wired to JS/TS event listeners."""
+    wired_ids: set[str] = set()
+    wired_classes: set[str] = set()
+    wired_attrs: set[str] = set()
+    delegated_files: set[str] = set()
+
+    id_re = re.compile(r"(?:getElementById|querySelector(?:All)?)\(\s*['\"`]#?([A-Za-z0-9_-]+)['\"`]")
+    cls_re = re.compile(r"(?:querySelector(?:All)?|closest)\(\s*['\"`]\.([A-Za-z0-9_-]+)")
+    attr_re = re.compile(r"(?:closest|querySelector(?:All)?)\(\s*['\"`]\[([A-Za-z0-9_-]+)")
+    click_re = re.compile(r"addEventListener\(\s*['\"`](?:click|submit|change|input)['\"`]|(?:\.onclick|\.onsubmit)\s*=", re.IGNORECASE)
+
+    for p in files:
+        if p.suffix.lower() not in {".js", ".ts", ".jsx", ".tsx"}:
+            continue
+        try:
+            content = p.read_text(encoding="utf-8", errors="ignore")
+        except Exception:
+            continue
+        for m in id_re.finditer(content):
+            wired_ids.add(m.group(1))
+        for m in cls_re.finditer(content):
+            wired_classes.add(m.group(1))
+        for m in attr_re.finditer(content):
+            wired_attrs.add(m.group(1).lower())
+        if click_re.search(content):
+            delegated_files.add(str(p.resolve()))
+    return {
+        "ids": wired_ids,
+        "classes": wired_classes,
+        "attrs": wired_attrs,
+        "delegated_files": delegated_files,
+    }
+
+
+def _discover_in_file(path: Path, rel_name: str, graph: ProjectGraph, js_wiring: dict[str, set[str]] | None = None) -> list[GraphNode]:
     out: list[GraphNode] = []
     try:
         text = path.read_text(encoding="utf-8", errors="ignore")
@@ -252,6 +287,29 @@ def _discover_in_file(path: Path, rel_name: str, graph: ProjectGraph) -> list[Gr
 
             has_handler = bool(handler_name) or bool(href_target and href_target != "#" and href_target != "")
 
+            if not has_handler and js_wiring:
+                id_m = re.search(r"\bid\s*=\s*[\"']([^\"']+)[\"']", attrs, re.IGNORECASE)
+                if id_m and id_m.group(1) in js_wiring["ids"]:
+                    has_handler = True
+                    handler_name = f"js:#{id_m.group(1)}"
+                if not has_handler:
+                    cls_m = re.search(r"\bclass\s*=\s*[\"']([^\"']+)[\"']", attrs, re.IGNORECASE)
+                    if cls_m:
+                        for cls_tok in cls_m.group(1).split():
+                            if cls_tok in js_wiring["classes"]:
+                                has_handler = True
+                                handler_name = f"js:.{cls_tok}"
+                                break
+                if not has_handler:
+                    for data_m in re.finditer(r"\b(data-[a-z0-9_-]+)\s*=", attrs, re.IGNORECASE):
+                        if data_m.group(1).lower() in js_wiring["attrs"] or "dataset" in str(attrs).lower():
+                            has_handler = True
+                            handler_name = f"js:{data_m.group(1)}"
+                            break
+                if not has_handler and path.suffix.lower() in {".js", ".ts"} and str(path.resolve()) in js_wiring["delegated_files"]:
+                    has_handler = True
+                    handler_name = "js:delegated_click"
+
             # Submit buttons in forms inherit form submission
             if type_match and type_match.group(1).lower() == "submit" and not has_handler:
                 has_handler = bool(re.search(r"onSubmit\s*=", text, re.IGNORECASE))
@@ -284,13 +342,18 @@ def _discover_in_file(path: Path, rel_name: str, graph: ProjectGraph) -> list[Gr
 def discover_ui_elements(root: Path, graph: ProjectGraph) -> list[GraphNode]:
     results: list[GraphNode] = []
     extensions = {".tsx", ".jsx", ".vue", ".svelte", ".html", ".js", ".ts"}
+    candidate_files: list[Path] = []
 
     for p in root.rglob("*"):
         if p.is_file() and p.suffix.lower() in extensions:
             if any(part in ("node_modules", ".git", "dist", "build", ".next", "__pycache__", ".venv", "venv") for part in p.parts):
                 continue
-            rel_path = str(p.relative_to(root)).replace("\\", "/")
-            elements = _discover_in_file(p, rel_path, graph)
-            results.extend(elements)
+            candidate_files.append(p)
+
+    js_wiring = _collect_js_wiring(candidate_files)
+    for p in candidate_files:
+        rel_path = str(p.relative_to(root)).replace("\\", "/")
+        elements = _discover_in_file(p, rel_path, graph, js_wiring=js_wiring)
+        results.extend(elements)
 
     return results

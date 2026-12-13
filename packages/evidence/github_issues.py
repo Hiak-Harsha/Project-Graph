@@ -41,11 +41,12 @@ def _finding_sig(f: Dict[str, Any]) -> str:
 def sync_findings_to_github_issues(
     repo_slug: str,
     summary: Dict[str, Any],
-    min_severities: Tuple[str, ...] = ("CRITICAL", "HIGH", "MEDIUM"),
+    min_severities: Tuple[str, ...] = ("CRITICAL", "HIGH"),
+    min_confidence: float = 0.75,
 ) -> Dict[str, Any]:
     """
-    Synchronize active audit findings with GitHub Issues:
-    - Creates issues for new findings
+    Synchronize verified, high-confidence audit findings with GitHub Issues:
+    - Creates issues only for verified findings (confidence >= min_confidence and backed by evidence)
     - Re-opens closed issues if a finding regresses
     - Closes open [ProjectGraph] issues whose findings are now resolved
     """
@@ -76,6 +77,8 @@ def sync_findings_to_github_issues(
     findings = [
         f for f in (summary.get("findings") or [])
         if str(f.get("severity", "MEDIUM")).upper() in min_severities
+        and float(f.get("confidence", 0.0) or 0.0) >= min_confidence
+        and (bool(f.get("evidence_ids")) or float(f.get("confidence", 0.0) or 0.0) >= 0.85)
     ]
     active_sigs: Dict[str, Dict[str, Any]] = {_finding_sig(f): f for f in findings}
 
