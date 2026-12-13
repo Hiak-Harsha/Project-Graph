@@ -10,11 +10,14 @@ from typing import Any, Dict, List, Optional, Tuple
 
 
 def resolve_github_slug(repo_hint: str) -> Optional[str]:
-    """Extract 'owner/repo' from a GitHub URL, slug, or local git repository remote."""
+    """Extract 'owner/repo' from a GitHub HTTPS/SSH URL, slug, or local git repository remote."""
     hint = (repo_hint or "").strip()
     m = re.match(r"^https://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$", hint)
     if m:
         return m.group(1)
+    m_ssh = re.match(r"^git@github\.com:([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?$", hint)
+    if m_ssh:
+        return m_ssh.group(1)
     if re.match(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", hint):
         return hint
     p = Path(hint)
@@ -115,11 +118,18 @@ def sync_findings_to_github_issues(
             f"{f.get('recommendation') or f.get('fix') or 'Resolve and re-run Project Graph audit to auto-close this issue.'}",
         ]
         cr = subprocess.run(
-            ["gh", "issue", "create", "-R", slug, "--title", title, "--body", "\n".join(body_lines)],
+            ["gh", "issue", "create", "-R", slug, "--label", "bug", "--title", title, "--body", "\n".join(body_lines)],
             capture_output=True,
             text=True,
             timeout=20,
         )
+        if cr.returncode != 0:
+            cr = subprocess.run(
+                ["gh", "issue", "create", "-R", slug, "--title", title, "--body", "\n".join(body_lines)],
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
         if cr.returncode == 0:
             created.append({"title": title, "url": cr.stdout.strip()})
 

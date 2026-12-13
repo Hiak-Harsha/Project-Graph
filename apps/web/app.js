@@ -708,17 +708,26 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!syncBtn) return;
 
   syncBtn.addEventListener('click', async () => {
-    const repoSlug = window.prompt('GitHub repository (owner/repo) to sync findings with (leave blank to auto-detect from active project):', '');
-    if (repoSlug === null) return;
     syncBtn.textContent = 'Syncing...';
     syncBtn.disabled = true;
     try {
-      const res = await fetch('/api/audits/sync-issues', {
+      let res = await fetch('/api/audits/sync-issues', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ repo_slug: repoSlug.trim() || null }),
+        body: JSON.stringify({ repo_slug: null }),
       });
-      const data = await res.json();
+      let data = await res.json();
+      if (!res.ok && res.status === 400) {
+        const repoSlug = window.prompt('Auto-detect failed. Enter GitHub repository (owner/repo) to sync findings:', '');
+        if (repoSlug && repoSlug.trim()) {
+          res = await fetch('/api/audits/sync-issues', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ repo_slug: repoSlug.trim() }),
+          });
+          data = await res.json();
+        }
+      }
       if (!res.ok) throw new Error(data.detail || data.error || 'Issue sync failed');
       alert(
         `GitHub Issues Synced (${data.repository}):\n` +

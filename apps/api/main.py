@@ -134,6 +134,17 @@ def list_projects():
     }
 
 
+def _maybe_auto_sync_issues(source_hint: str, summary: Dict[str, Any]) -> None:
+    """Automatically notify/close GitHub issues when auditing a GitHub-backed repository."""
+    slug = resolve_github_slug(source_hint)
+    if not slug:
+        return
+    try:
+        summary["github_issue_sync"] = sync_findings_to_github_issues(slug, summary)
+    except Exception as exc:
+        summary["github_issue_sync"] = {"repository": slug, "error": str(exc)}
+
+
 @app.post("/api/projects")
 def create_project(req: CreateProjectRequest):
     raw_loc = (req.source_location or "").strip()
@@ -156,6 +167,8 @@ def create_project(req: CreateProjectRequest):
     )
     # Auto-run initial audit
     audit_record = PROJECT_REGISTRY.run_audit_for_project(project.project_id)
+    if src_type == SourceType.GIT_REPOSITORY or raw_loc.startswith("https://github.com/"):
+        _maybe_auto_sync_issues(raw_loc if raw_loc.startswith("https://github.com/") else str(resolved_path), audit_record.summary)
     return {
         "project": project.to_dict(),
         "audit": audit_record.to_dict(),
@@ -167,7 +180,10 @@ def trigger_project_audit(project_id: str):
     if project_id not in PROJECT_REGISTRY.projects:
         raise HTTPException(status_code=404, detail=f"Project '{project_id}' not found.")
 
+    prj = PROJECT_REGISTRY.projects[project_id]
     record = PROJECT_REGISTRY.run_audit_for_project(project_id)
+    if prj.source_type == SourceType.GIT_REPOSITORY:
+        _maybe_auto_sync_issues(str(prj.source_location), record.summary)
     return record.to_dict()
 
 
@@ -218,6 +234,8 @@ def run_direct_audit(req: RunDirectAuditRequest):
         is_benchmark=False,
     )
     record = PROJECT_REGISTRY.run_audit_for_project(project.project_id)
+    if src_type == SourceType.GIT_REPOSITORY or raw_repo.startswith("https://github.com/"):
+        _maybe_auto_sync_issues(raw_repo if raw_repo.startswith("https://github.com/") else str(target_path), record.summary)
     return record.summary
 
 
