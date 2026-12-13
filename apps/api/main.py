@@ -134,7 +134,7 @@ def create_project(req: CreateProjectRequest):
         cloned, resolved_path, clone_err = resolve_or_clone_repo(raw_loc)
         if not cloned or not resolved_path:
             raise HTTPException(status_code=400, detail=clone_err)
-        src_type = SourceType.GITHUB_URL
+        src_type = SourceType.GIT_REPOSITORY
     else:
         is_valid, resolved_path, err = validate_safe_repo_path(raw_loc)
         if not is_valid or not resolved_path:
@@ -195,7 +195,7 @@ def run_direct_audit(req: RunDirectAuditRequest):
         cloned, target_path, clone_err = resolve_or_clone_repo(raw_repo)
         if not cloned or not target_path:
             raise HTTPException(status_code=400, detail=clone_err)
-        src_type = SourceType.GITHUB_URL
+        src_type = SourceType.GIT_REPOSITORY
     else:
         is_valid, target_path, err = validate_safe_repo_path(raw_repo)
         if not is_valid or not target_path:

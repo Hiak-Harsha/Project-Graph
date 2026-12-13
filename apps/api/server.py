@@ -196,7 +196,7 @@ class ZeroDependencyHandler(BaseHTTPRequestHandler):
                 if not cloned or not resolved_p:
                     self._send_json({"error": clone_err}, 400)
                     return
-                src_type = SourceType.GITHUB_URL
+                src_type = SourceType.GIT_REPOSITORY
             else:
                 is_valid, resolved_p, err = validate_safe_repo_path(src_loc)
                 if not is_valid or not resolved_p:
@@ -220,7 +220,7 @@ class ZeroDependencyHandler(BaseHTTPRequestHandler):
                 if not cloned or not resolved_p:
                     self._send_json({"error": clone_err}, 400)
                     return
-                src_type = SourceType.GITHUB_URL
+                src_type = SourceType.GIT_REPOSITORY
             else:
                 is_valid, resolved_p, err = validate_safe_repo_path(target_repo)
                 if not is_valid or not resolved_p:
