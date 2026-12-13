@@ -167,14 +167,28 @@ def compare_audits(base_summary: Dict[str, Any], target_summary: Dict[str, Any])
 def list_github_user_repos(username: str) -> Tuple[bool, List[Dict[str, Any]], str]:
     """Fetch public GitHub repositories for a given username via GitHub REST API."""
     import json
+    import os
     import urllib.request
 
     clean = (username or "").strip()
     if not re.match(r"^[A-Za-z0-9-]+$", clean):
         return False, [], "Invalid GitHub username."
 
+    token = os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN") or ""
+    if not token:
+        try:
+            tok_res = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, timeout=3)
+            if tok_res.returncode == 0:
+                token = tok_res.stdout.strip()
+        except Exception:
+            pass
+
+    headers = {"User-Agent": "Project-Graph-Auditor", "Accept": "application/vnd.github.v3+json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+
     url = f"https://api.github.com/users/{clean}/repos?type=owner&sort=updated&per_page=30"
-    req = urllib.request.Request(url, headers={"User-Agent": "Project-Graph-Auditor", "Accept": "application/vnd.github.v3+json"})
+    req = urllib.request.Request(url, headers=headers)
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
             raw = json.loads(resp.read().decode("utf-8"))

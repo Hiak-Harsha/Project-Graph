@@ -128,13 +128,21 @@ def list_projects():
 
 @app.post("/api/projects")
 def create_project(req: CreateProjectRequest):
-    is_valid, resolved_path, err = validate_safe_repo_path(req.source_location)
-    if not is_valid:
-        raise HTTPException(status_code=400, detail=err)
+    raw_loc = (req.source_location or "").strip()
+    src_type = req.source_type
+    if raw_loc.startswith("https://github.com/"):
+        cloned, resolved_path, clone_err = resolve_or_clone_repo(raw_loc)
+        if not cloned or not resolved_path:
+            raise HTTPException(status_code=400, detail=clone_err)
+        src_type = SourceType.GITHUB_URL
+    else:
+        is_valid, resolved_path, err = validate_safe_repo_path(raw_loc)
+        if not is_valid or not resolved_path:
+            raise HTTPException(status_code=400, detail=err)
 
     project = PROJECT_REGISTRY.register_project(
         name=req.name,
-        source_type=req.source_type,
+        source_type=src_type,
         source_location=resolved_path,
         is_benchmark=req.is_benchmark,
     )

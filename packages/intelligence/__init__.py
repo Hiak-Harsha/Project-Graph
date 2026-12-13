@@ -5,6 +5,7 @@ from .completeness_engine import CompletenessEngine
 from .cross_check import CrossCheckEngine
 from .judge import Judge
 from .missing_requirements import MissingRequirementsEngine
+from .security_auditor import SecurityAuditor
 from .system_understanding import SystemUnderstandingEngine
 from .verdict_engine import CertificationState, VerdictEngine
 
@@ -17,6 +18,7 @@ __all__ = [
     "CrossCheckEngine",
     "MissingRequirementsEngine",
     "ArchitectureAuditor",
+    "SecurityAuditor",
     "AdversarialReviewer",
     "Judge",
     "CompletenessEngine",

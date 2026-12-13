@@ -120,6 +120,10 @@ def run_full_audit(repo_path: str | Path) -> tuple[ProjectGraph, EvidenceStore, 
     arch_auditor = ArchitectureAuditor(graph, evidence_store)
     arch_findings = arch_auditor.audit()
 
+    from packages.intelligence import SecurityAuditor
+    sec_auditor = SecurityAuditor(repo_path, graph, evidence_store)
+    sec_auditor.audit()
+
     adversarial_reviewer = AdversarialReviewer(graph, evidence_store)
     adversarial_stats = adversarial_reviewer.review()
 
