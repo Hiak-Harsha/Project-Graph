@@ -701,6 +701,54 @@ document.addEventListener('DOMContentLoaded', () => {
       loadBtn.disabled = false;
     }
   });
+
+  const auditAllBtn = document.getElementById('btn-audit-all-gh');
+  const batchBox = document.getElementById('gh-batch-results');
+  if (auditAllBtn && batchBox) {
+    auditAllBtn.addEventListener('click', async () => {
+      const username = ghInput.value.trim();
+      if (!username) {
+        alert('Enter a GitHub username first (e.g. Hiak-Harsha).');
+        return;
+      }
+      auditAllBtn.textContent = 'Auditing All & Syncing Issues...';
+      auditAllBtn.disabled = true;
+      batchBox.style.display = 'block';
+      batchBox.innerHTML = `<div style="color:var(--text-muted);">Cloning, auditing all repositories for <strong>${username}</strong>, and syncing GitHub Issues...</div>`;
+      try {
+        const res = await fetch('/api/github/audit-all', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, auto_sync_issues: true, limit: 30 }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || data.error || 'Batch audit failed');
+        const t = data.issues_totals || {};
+        const rows = (data.results || []).map((r) => {
+          const sync = r.issue_sync || {};
+          const syncBadge = sync.error
+            ? `<span style="color:#991B1B;">Issue sync error</span>`
+            : `+${sync.created_count || 0} opened, ${sync.closed_count || 0} closed`;
+          return `<div style="padding:6px 0;border-bottom:1px solid #E5E7EB;display:flex;justify-content:space-between;gap:8px;">
+            <span><strong>${r.repo}</strong> (${r.score ?? '—'}/10 · ${r.findings_count ?? 0} findings)</span>
+            <span style="color:#166534;">${syncBadge}</span>
+          </div>`;
+        }).join('');
+        batchBox.innerHTML = `
+          <div style="margin-bottom:8px;font-weight:600;color:#0F172A;">
+            Audited ${data.audited_count}/${data.total_repos_found} repos · Issues: +${t.created || 0} created, ${t.reopened || 0} reopened, ${t.closed || 0} auto-closed
+          </div>
+          ${rows}
+        `;
+        if (typeof loadProjects === 'function') await loadProjects();
+      } catch (err) {
+        batchBox.innerHTML = `<div style="color:var(--danger);">Batch audit error: ${err.message}</div>`;
+      } finally {
+        auditAllBtn.textContent = 'Audit All & Sync Issues';
+        auditAllBtn.disabled = false;
+      }
+    });
+  }
 });
 
 document.addEventListener('DOMContentLoaded', () => {

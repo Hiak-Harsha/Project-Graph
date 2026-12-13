@@ -80,6 +80,7 @@ class CrossCheckEngine:
             evs = self.evidence_store.find_by_target(api.id)
             auth_failures = [e for e in evs if "BOLA" in e.summary or "IDOR" in e.summary]
             if auth_failures:
+                ev_ids = [e.id for e in auth_failures]
                 has_runtime_ev = any(e.evidence_type == EvidenceType.AUTH_BOUNDARY_TEST for e in auth_failures)
                 ev_strength = "RUNTIME_OBSERVED" if has_runtime_ev else "STATIC_DATAFLOW_PROVEN"
                 observed = (

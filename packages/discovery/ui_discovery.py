@@ -54,6 +54,61 @@ def _clean_label(inner: str) -> str:
     return text[:60] if text else ""
 
 
+def _extract_jsx_elements(text: str, tag_names: tuple[str, ...]) -> list[tuple[int, str, str]]:
+    """
+    Scan JSX/HTML tags while respecting {...} expression braces and string quotes
+    so arrow functions like onClick={() => fn()} do not prematurely close the tag.
+    Returns list of (start_pos, attrs, inner).
+    """
+    tag_re = re.compile(r"<(" + "|".join(tag_names) + r")\b", re.IGNORECASE)
+    results: list[tuple[int, str, str]] = []
+    n = len(text)
+    for m in tag_re.finditer(text):
+        start_pos = m.start()
+        tag_used = m.group(1)
+        i = m.end()
+        brace_depth = 0
+        quote: str | None = None
+        escaped = False
+        self_closing = False
+        tag_end = -1
+        while i < n:
+            ch = text[i]
+            if escaped:
+                escaped = False
+            elif quote:
+                if ch == "\\" and quote != "`":
+                    escaped = True
+                elif ch == quote:
+                    quote = None
+            else:
+                if ch in ('"', "'", "`"):
+                    quote = ch
+                elif ch == "{":
+                    brace_depth += 1
+                elif ch == "}":
+                    brace_depth = max(0, brace_depth - 1)
+                elif ch == ">" and brace_depth == 0:
+                    if i > m.end() and text[i - 1] == "/":
+                        self_closing = True
+                        tag_end = i - 1
+                    else:
+                        tag_end = i
+                    break
+            i += 1
+        if tag_end == -1:
+            continue
+        attrs = text[m.end():tag_end]
+        if self_closing:
+            results.append((start_pos, attrs, ""))
+            continue
+        close_re = re.compile(rf"</{re.escape(tag_used)}\s*>", re.IGNORECASE)
+        cm = close_re.search(text, tag_end + 1)
+        inner = text[tag_end + 1:cm.start()] if cm else ""
+        results.append((start_pos, attrs, inner))
+    return results
+
+
 def _discover_in_file(path: Path, rel_name: str, graph: ProjectGraph) -> list[GraphNode]:
     out: list[GraphNode] = []
     try:
@@ -137,20 +192,22 @@ def _discover_in_file(path: Path, rel_name: str, graph: ProjectGraph) -> list[Gr
 
     # 5. Interactive UI Elements (Buttons, Action Controls, Navigation Links)
     seen_positions: set[int] = set()
+    button_tags = (
+        "button", "Button", "IconButton", "CustomButton", "SubmitButton",
+        "PrimaryButton", "SecondaryButton", "ActionButton", "DialogTrigger",
+    )
+    link_tags = ("a", "Link", "NavLink", "RouteLink")
 
-    for pattern, kind in [
-        (BUTTON_PATTERN, "BUTTON"),
-        (BUTTON_SELF_CLOSING, "BUTTON"),
-        (LINK_PATTERN, "LINK"),
-    ]:
-        for m in pattern.finditer(text):
-            pos = m.start()
+    extracted_items: list[tuple[int, str, str, str]] = []
+    for pos, attrs, inner in _extract_jsx_elements(text, button_tags):
+        extracted_items.append((pos, attrs, inner, "BUTTON"))
+    for pos, attrs, inner in _extract_jsx_elements(text, link_tags):
+        extracted_items.append((pos, attrs, inner, "LINK"))
+
+    for pos, attrs, inner, kind in extracted_items:
             if pos in seen_positions:
                 continue
             seen_positions.add(pos)
-
-            attrs = m.group(1) or ""
-            inner = m.group(2) if m.lastindex and m.lastindex >= 2 else ""
 
             handler_match = HANDLER_ATTR.search(attrs)
             disabled_match = DISABLED_ATTR.search(attrs)
@@ -165,6 +222,8 @@ def _discover_in_file(path: Path, rel_name: str, graph: ProjectGraph) -> list[Gr
                     or handler_match.group(3)
                     or ""
                 ).strip()
+            elif re.search(r"(?:onClick|onSubmit|onChange|onSelect|onKeyDown|onPress|handleClick|handleSubmit)\s*=\s*\{", attrs, re.IGNORECASE):
+                handler_name = "inline_jsx_handler"
 
             href_target = None
             if href_match:
@@ -175,7 +234,7 @@ def _discover_in_file(path: Path, rel_name: str, graph: ProjectGraph) -> list[Gr
                     or ""
                 ).strip()
 
-            line_no = text[: m.start()].count("\n") + 1
+            line_no = text[:pos].count("\n") + 1
 
             label = _clean_label(inner)
             if not label:

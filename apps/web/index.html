@@ -338,12 +338,14 @@
 
       <form id="intake-form">
         <div style="margin-bottom: 16px; padding: 12px; background: #FAF8F4; border: 1px solid var(--border-color); border-radius: 8px;">
-          <label style="display: block; font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Quick Pick from GitHub Username</label>
-          <div style="display: flex; gap: 8px;">
-            <input type="text" id="intake-gh-user" class="pg-input" placeholder="e.g. Hiak-Harsha">
+          <label style="display: block; font-size: 0.78rem; text-transform: uppercase; color: var(--text-muted); margin-bottom: 6px;">Quick Pick or Batch Audit from GitHub Username</label>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <input type="text" id="intake-gh-user" class="pg-input" placeholder="e.g. Hiak-Harsha" style="flex: 1; min-width: 160px;">
             <button type="button" class="btn btn-secondary" id="btn-load-gh-repos" style="white-space: nowrap;">Load Repos</button>
+            <button type="button" class="btn btn-primary" id="btn-audit-all-gh" style="white-space: nowrap;" title="Clone, audit all repositories, and dynamically create/close GitHub Issues">Audit All &amp; Sync Issues</button>
           </div>
           <div id="intake-gh-repos-list" class="github-repo-picker" style="display: none;"></div>
+          <div id="gh-batch-results" style="display: none; margin-top: 10px; max-height: 220px; overflow-y: auto; font-size: 0.82rem; padding: 10px; background: #FFFFFF; border: 1px solid var(--border-color); border-radius: 6px;"></div>
         </div>
 
         <div style="margin-bottom: 16px;">

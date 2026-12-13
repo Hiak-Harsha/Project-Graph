@@ -305,6 +305,75 @@ def get_github_repos(username: str):
     return {"username": username, "repos": repos}
 
 
+class AuditAllGitHubRequest(BaseModel):
+    username: str
+    auto_sync_issues: bool = True
+    limit: int = 30
+
+
+@app.post("/api/github/audit-all")
+def audit_all_github_repos(req: AuditAllGitHubRequest):
+    """Clone/update, audit, and dynamically sync GitHub Issues across all repos for a GitHub user."""
+    ok, repos, err = list_github_user_repos(req.username.strip())
+    if not ok:
+        raise HTTPException(status_code=400, detail=err)
+
+    target_repos = repos[: max(1, min(req.limit, 50))]
+    results = []
+    totals = {"created": 0, "reopened": 0, "closed": 0, "already_open": 0}
+
+    for repo in target_repos:
+        html_url = repo.get("html_url") or f"https://github.com/{repo['full_name']}"
+        cloned, resolved_path, clone_err = resolve_or_clone_repo(html_url)
+        if not cloned or not resolved_path:
+            results.append({"repo": repo.get("full_name", repo.get("name")), "status": "clone_failed", "error": clone_err})
+            continue
+
+        project = PROJECT_REGISTRY.register_project(
+            name=repo.get("name", resolved_path.name),
+            source_type=SourceType.GIT_REPOSITORY,
+            source_location=resolved_path,
+            is_benchmark=False,
+        )
+        record = PROJECT_REGISTRY.run_audit_for_project(project.project_id)
+        summary = record.summary
+        issue_sync: Dict[str, Any] = {}
+        if req.auto_sync_issues:
+            try:
+                issue_sync = sync_findings_to_github_issues(repo.get("full_name") or html_url, summary)
+                totals["created"] += int(issue_sync.get("created_count", 0))
+                totals["reopened"] += int(issue_sync.get("reopened_count", 0))
+                totals["closed"] += int(issue_sync.get("closed_count", 0))
+                totals["already_open"] += int(issue_sync.get("already_open_count", 0))
+            except Exception as exc:
+                issue_sync = {"error": str(exc)}
+
+        findings = summary.get("findings") or []
+        upgrade_priorities = [
+            f"[{f.get('severity', 'MEDIUM')}] {f.get('title', 'Upgrade')}"
+            for f in findings[:3]
+        ]
+        results.append({
+            "repo": repo.get("full_name", repo.get("name")),
+            "project_id": project.project_id,
+            "audit_id": record.audit_id,
+            "status": "audited",
+            "score": (summary.get("verdict") or {}).get("overall_score"),
+            "verdict": summary.get("verdict"),
+            "findings_count": len(findings),
+            "upgrade_priorities": upgrade_priorities,
+            "issue_sync": issue_sync,
+        })
+
+    return {
+        "username": req.username.strip(),
+        "total_repos_found": len(repos),
+        "audited_count": sum(1 for r in results if r["status"] == "audited"),
+        "issues_totals": totals,
+        "results": results,
+    }
+
+
 class SyncIssuesRequest(BaseModel):
     repo_slug: Optional[str] = None
 
