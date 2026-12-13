@@ -23,7 +23,15 @@ ROOT_DIR = Path(__file__).resolve().parents[2]
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from packages.evidence import compare_audits, export_markdown, export_sarif, list_github_user_repos, resolve_or_clone_repo
+from packages.evidence import (
+    compare_audits,
+    export_markdown,
+    export_sarif,
+    list_github_user_repos,
+    resolve_github_slug,
+    resolve_or_clone_repo,
+    sync_findings_to_github_issues,
+)
 from packages.intake import ProjectRegistry, SourceType
 from packages.orchestration import AgentRegistry
 from workers.audit_orchestrator import run_full_audit
@@ -277,6 +285,28 @@ def get_github_repos(username: str):
     if not ok:
         raise HTTPException(status_code=400, detail=err)
     return {"username": username, "repos": repos}
+
+
+class SyncIssuesRequest(BaseModel):
+    repo_slug: Optional[str] = None
+
+
+@app.post("/api/audits/sync-issues")
+def sync_audit_issues(req: Optional[SyncIssuesRequest] = None):
+    if not PROJECT_REGISTRY.audit_runs:
+        raise HTTPException(status_code=404, detail="No audit runs available.")
+    latest_id = list(PROJECT_REGISTRY.audit_runs.keys())[-1]
+    record = PROJECT_REGISTRY.audit_runs[latest_id]
+    slug_hint = (req.repo_slug if req else None) or ""
+    if not slug_hint and record.project_id in PROJECT_REGISTRY.projects:
+        prj = PROJECT_REGISTRY.projects[record.project_id]
+        slug_hint = str(getattr(prj, "source_location", "") or prj.name)
+    try:
+        return sync_findings_to_github_issues(slug_hint, record.summary)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
 
 
 @app.get("/api/agents")

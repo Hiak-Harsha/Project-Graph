@@ -702,3 +702,36 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 });
+
+document.addEventListener('DOMContentLoaded', () => {
+  const syncBtn = document.getElementById('btn-sync-issues');
+  if (!syncBtn) return;
+
+  syncBtn.addEventListener('click', async () => {
+    const repoSlug = window.prompt('GitHub repository (owner/repo) to sync findings with (leave blank to auto-detect from active project):', '');
+    if (repoSlug === null) return;
+    syncBtn.textContent = 'Syncing...';
+    syncBtn.disabled = true;
+    try {
+      const res = await fetch('/api/audits/sync-issues', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ repo_slug: repoSlug.trim() || null }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || data.error || 'Issue sync failed');
+      alert(
+        `GitHub Issues Synced (${data.repository}):\n` +
+        `• Created: ${data.created_count}\n` +
+        `• Reopened: ${data.reopened_count}\n` +
+        `• Auto-Closed (Resolved): ${data.closed_count}\n` +
+        `• Already Open: ${data.already_open_count}`
+      );
+    } catch (err) {
+      alert(`Issue sync error: ${err.message}`);
+    } finally {
+      syncBtn.textContent = 'Sync Issues';
+      syncBtn.disabled = false;
+    }
+  });
+});
